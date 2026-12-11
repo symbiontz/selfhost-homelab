@@ -7,5 +7,5 @@ lxc:
 deploy:
 	@test -n "$(NAME)" -a -n "$(SERVICE)" || (echo "usage: make deploy NAME=<inventory-name> SERVICE=<service>"; exit 1)
 	. inventory/$(NAME).env && \
-	pct push $$CTID services/$(SERVICE)/install.sh /root/install.sh --perms 0755 && \
-	pct exec $$CTID -- bash /root/install.sh
+	pct push $$CT_ID services/$(SERVICE)/install.sh /root/install.sh --perms 0755 && \
+	pct exec $$CT_ID -- bash /root/install.sh
