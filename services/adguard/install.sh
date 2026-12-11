@@ -39,4 +39,30 @@ else
   systemctl start AdGuardHome
 fi
 
-log "Done. Initial setup wizard at http://<CT-IP>:3000"
+# --- Configuration: render the template and apply it only if it changed ---
+SERVICE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TEMPLATE="$SERVICE_DIR/config/AdGuardHome.yaml.template"
+
+if [ -f "$TEMPLATE" ]; then
+  : "${ADGUARD_USER:?ADGUARD_USER is not set (see .env.example)}"
+  : "${ADGUARD_PASSWORD_HASH:?ADGUARD_PASSWORD_HASH is not set (see .env.example)}"
+
+  apt-get install -y -qq gettext-base
+  rendered=$(mktemp)
+  # Substitute only our variables so any other "$" in the YAML is left untouched
+  envsubst '${ADGUARD_USER} ${ADGUARD_PASSWORD_HASH}' < "$TEMPLATE" > "$rendered"
+
+  if cmp -s "$rendered" "$DIR/AdGuardHome.yaml"; then
+    log "Configuration unchanged"
+  else
+    log "Applying configuration"
+    systemctl stop AdGuardHome
+    install -m 600 "$rendered" "$DIR/AdGuardHome.yaml"
+    systemctl start AdGuardHome
+  fi
+  rm -f "$rendered"
+else
+  log "Warning: no config template at $TEMPLATE, AdGuard will start in setup wizard mode"
+fi
+
+log "Done. Initial setup wizard at http://$CT_IP:3000"
