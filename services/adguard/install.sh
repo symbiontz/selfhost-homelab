@@ -12,7 +12,12 @@ log() { echo "[$(date +%T)] $*"; }
 apt-get update -qq
 apt-get install -y -qq curl ca-certificates tar
 
-if [ -x "$DIR/AdGuardHome" ] && "$DIR/AdGuardHome" --version | grep -q "$VERSION"; then
+installed_version=""
+if [ -x "$DIR/AdGuardHome" ]; then
+  installed_version=$("$DIR/AdGuardHome" --version 2>&1 || true)
+fi
+
+if [[ "$installed_version" == *"$VERSION"* ]]; then
   log "AdGuard Home $VERSION already installed"
 else
   log "Downloading AdGuard Home $VERSION"
@@ -20,7 +25,7 @@ else
   curl -fsSL -o "$tmp/$FILE" "$BASE/$FILE"
   curl -fsSL -o "$tmp/checksums.txt" "$BASE/checksums.txt"
 
-  # Verify the download against the published checksum
+  # checksums.txt may list files as "name" or "./name"; accept both
   expected=$(awk -v f="$FILE" '$2 == f || $2 == "./" f { print $1 }' "$tmp/checksums.txt")
   [ -n "$expected" ] || { echo "No checksum found for $FILE in checksums.txt" >&2; exit 1; }
   echo "$expected  $tmp/$FILE" | sha256sum -c -
@@ -32,11 +37,12 @@ else
   install -m 755 "$tmp/AdGuardHome/AdGuardHome" "$DIR/AdGuardHome"
 fi
 
-if ! systemctl list-unit-files | grep -q '^AdGuardHome.service'; then
+# "systemctl cat" succeeds only if the unit exists (no pipe, so no SIGPIPE issues)
+if systemctl cat AdGuardHome.service &>/dev/null; then
+  systemctl enable --now AdGuardHome
+else
   log "Installing systemd service"
   "$DIR/AdGuardHome" -s install
-else
-  systemctl start AdGuardHome
 fi
 
 # --- Configuration: render the template and apply it only if it changed ---
@@ -45,16 +51,16 @@ TEMPLATE="$SERVICE_DIR/config/AdGuardHome.yaml.template"
 
 if [ -f "$TEMPLATE" ]; then
     # Build the variable list from .env.example and make sure every one is set
-      vars=""
-      for v in $(grep -oE '^[A-Z][A-Z0-9_]*' "$SERVICE_DIR/.env.example"); do
-        : "${!v:?$v is not set (see .env.example)}"
-        vars="$vars \${$v}"
-      done
+    vars=""
+    for v in $(grep -oE '^[A-Z][A-Z0-9_]*' "$SERVICE_DIR/.env.example"); do
+    : "${!v:?$v is not set (see .env.example)}"
+    vars="$vars \${$v}"
+    done
 
-      apt-get install -y -qq gettext-base
-      rendered=$(mktemp)
-      # Substitute only these variables so any other "$" in the YAML is left untouched
-      envsubst "$vars" < "$TEMPLATE" > "$rendered"
+    apt-get install -y -qq gettext-base
+    rendered=$(mktemp)
+    # Substitute only these variables so any other "$" in the YAML is left untouched
+    envsubst "$vars" < "$TEMPLATE" > "$rendered"
 
   if cmp -s "$rendered" "$DIR/AdGuardHome.yaml"; then
     log "Configuration unchanged"
