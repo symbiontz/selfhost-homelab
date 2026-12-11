@@ -5,8 +5,8 @@ source "$(dirname "$0")/../../scripts/lib.sh"
 ENVFILE="${1:?usage: create-lxc.sh inventory/<ctname>.env}"
 source "$ENVFILE"
 
-if pct status "$CTID" &>/dev/null; then
-  log "CT $CTID already exists, nothing to do"
+if pct status "$CT_ID" &>/dev/null; then
+  log "CT $CT_ID already exists, nothing to do"
   exit 0
 fi
 
@@ -31,5 +31,5 @@ pct create "$CT_ID" "$TEMPLATE" \
   --onboot 1 \
   "${extra[@]}"
 
-pct start "$CTID"
-log "CT $CTID started"
+pct start "$CT_ID"
+log "CT $CT_ID started"
