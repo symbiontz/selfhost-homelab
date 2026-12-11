@@ -21,7 +21,9 @@ else
   curl -fsSL -o "$tmp/checksums.txt" "$BASE/checksums.txt"
 
   # Verify the download against the published checksum
-  (cd "$tmp" && grep " $FILE\$" checksums.txt | sha256sum -c -)
+  expected=$(awk -v f="$FILE" '$2 == f || $2 == "./" f { print $1 }' "$tmp/checksums.txt")
+  [ -n "$expected" ] || { echo "No checksum found for $FILE in checksums.txt" >&2; exit 1; }
+  echo "$expected  $tmp/$FILE" | sha256sum -c -
 
   tar -xzf "$tmp/$FILE" -C "$tmp"
   mkdir -p "$DIR"
