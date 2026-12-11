@@ -65,4 +65,4 @@ else
   log "Warning: no config template at $TEMPLATE, AdGuard will start in setup wizard mode"
 fi
 
-log "Done. Initial setup wizard at http://$CT_IP:3000"
+log "Done."
