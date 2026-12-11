@@ -28,7 +28,7 @@ dns:
     enabled: true
   ipset_file: ""
   upstream_dns_file: ""
-  upstream_mode: load_balance
+  upstream_mode: parallel
   bind_hosts:
     - 0.0.0.0
   ratelimit_whitelist: []
@@ -49,11 +49,13 @@ dns:
     - 2606:4700:4700::1001
     - 2606:4700:4700::1111
   disallowed_clients: []
-  fallback_dns: []
+  fallback_dns:
+    - https://dns.adguard-dns.com/dns-query
   ipset: []
   local_ptr_upstreams: []
   upstream_dns:
-    - https://cloudflare-dns.com/dns-query
+    - https://wurzn.hagezi.org/dns-query
+    - https://root.hagezi.org/dns-quer
   cache_optimistic_answer_ttl: 30s
   cache_optimistic_max_age: 12h
   fastest_timeout: 1s
@@ -118,7 +120,8 @@ filters:
     name: AdAway Default Blocklist
     id: 2
 whitelist_filters: []
-user_rules: []
+user_rules:
+    - '@@||duckdns.org^'
 dhcp:
   dhcpv4:
     gateway_ip: ""
@@ -156,7 +159,9 @@ filtering:
   blocking_mode: default
   parental_block_host: family-block.dns.adguard.com
   safebrowsing_block_host: standard-block.dns.adguard.com
-  rewrites: []
+  rewrites:
+    - domain: hs-symbiontz.duckdns.org
+      answer: 192.168.0.112
   safe_fs_patterns:
     - /opt/AdGuardHome/userfilters/*
   max_http_size: 256MB
