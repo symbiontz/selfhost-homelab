@@ -1,0 +1,33 @@
+ansible_host: 192.0.2.10
+ansible_user: "<ssh-user>"
+
+proxmox:
+  vmid: 101
+  hostname: adguard
+  template: "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
+  storage: local-lvm
+  bridge: vmbr0
+
+network:
+  ip_cidr: 192.0.2.10/24
+  lan_ip: 192.0.2.10
+  gateway: 192.0.2.1
+  dns:
+    - 1.1.1.1
+
+resources:
+  cores: 1
+  memory_mb: 512
+  disk_gb: 4
+
+lxc:
+  tun: true
+
+adguard:
+  version: v1.0.2
+  user: "<admin-user>"
+  password_hash: "<bcrypt-hash>"
+
+tailscale:
+  extra_args:
+    - "--accept-dns=false"

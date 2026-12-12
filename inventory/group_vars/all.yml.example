@@ -1,0 +1,4 @@
+headscale:
+  domain: headscale.example.org
+  port: ""
+  ip: "" # Optional LAN address when NAT hairpin is unavailable
