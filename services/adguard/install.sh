@@ -11,13 +11,14 @@ FILE="AdGuardHome_linux_amd64.tar.gz"
 # Headscale control server to its LAN address. Replaces any previous entry.
 : "${HEADSCALE_DOMAIN:?HEADSCALE_DOMAIN is not set (see .env.example)}"
 : "${HEADSCALE_IP:?HEADSCALE_IP is not set (see .env.example)}"
-: "${ADGUARD_UI_BIND:?AdGuard UI bind address must come from the inventory LAN IP}"
-ADGUARD_LAN_IP="${ADGUARD_UI_BIND%:*}"
+: "${LAN_LXC_IP:?LAN_LXC_IP is not set in the inventory}"
+ADGUARD_UI_BIND="${LAN_LXC_IP}:80"
+ADGUARD_LAN_IP="$LAN_LXC_IP"
 [[ "$ADGUARD_LAN_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || {
   echo "AdGuard UI requires an IPv4 LAN address: $ADGUARD_LAN_IP" >&2
   exit 1
 }
-export ADGUARD_LAN_IP
+export ADGUARD_UI_BIND ADGUARD_LAN_IP
 sed -i "/[[:space:]]${HEADSCALE_DOMAIN}\$/d" /etc/hosts
 echo "${HEADSCALE_IP} ${HEADSCALE_DOMAIN}" >> /etc/hosts
 

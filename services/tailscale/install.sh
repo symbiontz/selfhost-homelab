@@ -22,19 +22,21 @@ if [ -n "${HEADSCALE_IP:-}" ]; then
   echo "${HEADSCALE_IP} ${HEADSCALE_DOMAIN}" >> /etc/hosts
 fi
 
-apt-get update -qq
-apt-get install -y -qq curl ca-certificates gnupg
-
-# Official Tailscale apt repository for this Debian release
-. /etc/os-release
-KEYRING=/usr/share/keyrings/tailscale-archive-keyring.gpg
-if [ ! -f "$KEYRING" ]; then
-  curl -fsSL "https://pkgs.tailscale.com/stable/debian/${VERSION_CODENAME}.noarmor.gpg" -o "$KEYRING"
-  curl -fsSL "https://pkgs.tailscale.com/stable/debian/${VERSION_CODENAME}.tailscale-keyring.list" \
-    -o /etc/apt/sources.list.d/tailscale.list
+if [[ "${TAILSCALE_JOIN_ONLY:-0}" != "1" ]]; then
   apt-get update -qq
+  apt-get install -y -qq curl ca-certificates gnupg
+
+  # Official Tailscale apt repository for this Debian release
+  . /etc/os-release
+  KEYRING=/usr/share/keyrings/tailscale-archive-keyring.gpg
+  if [ ! -f "$KEYRING" ]; then
+    curl -fsSL "https://pkgs.tailscale.com/stable/debian/${VERSION_CODENAME}.noarmor.gpg" -o "$KEYRING"
+    curl -fsSL "https://pkgs.tailscale.com/stable/debian/${VERSION_CODENAME}.tailscale-keyring.list" \
+      -o /etc/apt/sources.list.d/tailscale.list
+    apt-get update -qq
+  fi
+  apt-get install -y -qq "tailscale${TAILSCALE_VERSION:+=$TAILSCALE_VERSION}"
 fi
-apt-get install -y -qq "tailscale${TAILSCALE_VERSION:+=$TAILSCALE_VERSION}"
 systemctl enable --now tailscaled
 
 # "tailscale status" exits 0 only when the node is connected; give the daemon time to start
@@ -43,12 +45,19 @@ for _ in $(seq 1 15); do connected && break; sleep 1; done
 
 if connected; then
   log "Already connected to $LOGIN_SERVER with IP $(tailscale ip -4)"
+elif [[ "${TAILSCALE_INSTALL_ONLY:-0}" == "1" ]]; then
+  log "Tailscale is installed; waiting for a one-time Headscale auth key"
 else
-  : "${TAILSCALE_AUTHKEY:?TAILSCALE_AUTHKEY is empty: run the deploy from a terminal to be prompted, or export it}"
+  : "${TAILSCALE_AUTHKEY:?A fresh Headscale auth key is required to join this node}"
   log "Joining $LOGIN_SERVER as $TS_HOSTNAME"
   # Word splitting of TS_EXTRA_ARGS is intended (e.g. "--accept-dns=false --advertise-exit-node")
   # shellcheck disable=SC2086
-  tailscale up --login-server="$LOGIN_SERVER" --authkey="$TAILSCALE_AUTHKEY" \
+  tailscale up --login-server="$LOGIN_SERVER" --auth-key="$TAILSCALE_AUTHKEY" \
     --hostname="$TS_HOSTNAME" $TS_EXTRA_ARGS
   log "Connected with IP $(tailscale ip -4)"
 fi
+
+# Free the apt package cache to keep the root filesystem small
+apt-get clean
+
+log "Done."

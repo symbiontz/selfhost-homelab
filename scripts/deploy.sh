@@ -20,6 +20,7 @@ source "$ENVFILE"
 if [ -f "$REPO/.env" ]; then
   set -a; source "$REPO/.env"; set +a
 fi
+unset TAILSCALE_AUTHKEY
 
 # Interactive prompts need a terminal; check it before stdin is redirected below
 interactive=0
@@ -27,23 +28,49 @@ interactive=0
 
 # Forward only the variables the service declares in its .env.example
 env_args=()
+authkey_value=""
 if [ -f "$SVC_DIR/.env.example" ]; then
   while IFS='=' read -r var _; do
     [[ "$var" =~ ^[A-Z][A-Z0-9_]*$ ]] || continue
-    # One-time secrets (names ending in _AUTHKEY) are asked for when not already set
-    if [[ "$var" == *_AUTHKEY && -z "${!var-}" && "$interactive" -eq 1 ]]; then
-      read -rsp "$var for '$NAME' (leave empty if the node is already joined): " value < /dev/tty
-      echo
-      printf -v "$var" '%s' "$value"
-    fi
     env_args+=("$var=${!var-}")
   done < "$SVC_DIR/.env.example"
 fi
-
 log "Deploying '$SERVICE' to CT $CT_ID"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+
+run_remote_install() {
+  local include_authkey=0
+  if [[ "${1:-}" == "--include-authkey" ]]; then
+    include_authkey=1
+    shift
+  fi
+  local install_args=("$@")
+  if [[ "$include_authkey" -eq 1 ]]; then
+    install_args+=("TAILSCALE_AUTHKEY=$authkey_value")
+  fi
+  pct exec "$CT_ID" -- env "${install_args[@]}" bash /root/service/install.sh
+}
+
 tar -C "$SVC_DIR" -czf "$tmp/service.tar.gz" .
 pct push "$CT_ID" "$tmp/service.tar.gz" /root/service.tar.gz
 pct exec "$CT_ID" -- bash -c \
   'rm -rf /root/service && mkdir -p /root/service && tar -xzf /root/service.tar.gz -C /root/service && rm /root/service.tar.gz'
-pct exec "$CT_ID" -- env "${env_args[@]}" bash /root/service/install.sh
+
+if [[ "$SERVICE" == "tailscale" ]]; then
+  run_remote_install "${env_args[@]}" TAILSCALE_INSTALL_ONLY=1
+  if ! pct exec "$CT_ID" -- tailscale status >/dev/null 2>&1; then
+    [[ "$interactive" -eq 1 && -r /dev/tty ]] || {
+      echo "An interactive terminal is required to join Headscale with a fresh one-time auth key." >&2
+      exit 1
+    }
+    read -rsp "Fresh one-time Headscale auth key for '$NAME' (expires in one hour): " authkey_value < /dev/tty
+    echo
+    [[ -n "$authkey_value" ]] || {
+      echo "No Headscale auth key provided; Tailscale is installed but not joined." >&2
+      exit 1
+    }
+    run_remote_install --include-authkey "${env_args[@]}" TAILSCALE_JOIN_ONLY=1
+  fi
+else
+  run_remote_install "${env_args[@]}"
+fi
