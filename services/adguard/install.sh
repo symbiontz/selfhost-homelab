@@ -57,12 +57,12 @@ SERVICE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMPLATE="$SERVICE_DIR/config/AdGuardHome.yaml.template"
 
 if [ -f "$TEMPLATE" ]; then
-    # Build the variable list from .env.example and make sure every one is set
+    # Build the variable list from the placeholders used in the template itself
     vars=""
-    for v in $(grep -oE '^[A-Z][A-Z0-9_]*' "$SERVICE_DIR/.env.example"); do
-    : "${!v:?$v is not set (see .env.example)}"
-    vars="$vars \${$v}"
-    done
+    while read -r v; do
+      : "${!v:?$v is not set (declare it in .env.example and in the host .env)}"
+      vars="$vars \${$v}"
+    done < <(grep -oP '(?<=\$\{)[A-Z_][A-Z0-9_]*(?=\})' "$TEMPLATE" | sort -u)
 
     apt-get install -y -qq gettext-base
     rendered=$(mktemp)

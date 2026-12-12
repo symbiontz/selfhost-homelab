@@ -14,18 +14,28 @@ SVC_DIR="$REPO/services/$SERVICE"
 
 source "$ENVFILE"
 : "${CT_ID:?CT_ID is not set in $ENVFILE}"
-pct status "$CT_ID" | grep -q running || { echo "CT $CT_ID is not running" >&2; exit 1; }
+[ "$(pct status "$CT_ID")" = "status: running" ] || { echo "CT $CT_ID is not running" >&2; exit 1; }
 
 # Load local secrets (not tracked by git)
 if [ -f "$REPO/.env" ]; then
   set -a; source "$REPO/.env"; set +a
 fi
 
+# Interactive prompts need a terminal; check it before stdin is redirected below
+interactive=0
+[ -t 0 ] && interactive=1
+
 # Forward only the variables the service declares in its .env.example
 env_args=()
 if [ -f "$SVC_DIR/.env.example" ]; then
   while IFS='=' read -r var _; do
     [[ "$var" =~ ^[A-Z][A-Z0-9_]*$ ]] || continue
+    # One-time secrets (names ending in _AUTHKEY) are asked for when not already set
+    if [[ "$var" == *_AUTHKEY && -z "${!var-}" && "$interactive" -eq 1 ]]; then
+      read -rsp "$var for '$NAME' (leave empty if the node is already joined): " value < /dev/tty
+      echo
+      printf -v "$var" '%s' "$value"
+    fi
     env_args+=("$var=${!var-}")
   done < "$SVC_DIR/.env.example"
 fi
