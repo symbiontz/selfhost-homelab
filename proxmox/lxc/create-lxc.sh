@@ -22,7 +22,7 @@ fi
 
 log "Creando CT $CT_ID ($CT_HOSTNAME)"
 pct create "$CT_ID" "$TEMPLATE" \
-    --hostname "$HOSTNAME" \
+    --hostname "$CT_HOSTNAME" \
     --cores "$CORES" --memory "$MEMORY" \
     --rootfs "$STORAGE:$DISK" \
     --net0 "name=eth0,bridge=$BRIDGE,ip=$IP,gw=$GW" \

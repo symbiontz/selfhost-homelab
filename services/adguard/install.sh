@@ -7,6 +7,13 @@ DIR=/opt/AdGuardHome
 BASE="https://github.com/AdguardTeam/AdGuardHome/releases/download/${VERSION}"
 FILE="AdGuardHome_linux_amd64.tar.gz"
 
+# The public IP is not reachable from inside the LAN (no NAT hairpin), so pin the
+# Headscale control server to its LAN address. Replaces any previous entry.
+: "${HEADSCALE_DOMAIN:?HEADSCALE_DOMAIN is not set (see .env.example)}"
+: "${HEADSCALE_IP:?HEADSCALE_IP is not set (see .env.example)}"
+sed -i "/[[:space:]]${HEADSCALE_DOMAIN}\$/d" /etc/hosts
+echo "${HEADSCALE_IP} ${HEADSCALE_DOMAIN}" >> /etc/hosts
+
 log() { echo "[$(date +%T)] $*"; }
 
 apt-get update -qq
