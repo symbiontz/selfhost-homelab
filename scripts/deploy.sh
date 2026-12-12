@@ -8,33 +8,34 @@ SERVICE="${2:?usage: deploy.sh <inventory-name> <service>}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 ENVFILE="$REPO/inventory/$NAME.env"
 SVC_DIR="$REPO/services/$SERVICE"
+ALLOWED_VARS_FILE="$SVC_DIR/allowed_vars"
 
 [ -f "$ENVFILE" ] || { echo "Inventory file not found: $ENVFILE" >&2; exit 1; }
 [ -f "$SVC_DIR/install.sh" ] || { echo "Install script not found: $SVC_DIR/install.sh" >&2; exit 1; }
+[ -f "$ALLOWED_VARS_FILE" ] || { echo "Service variable list not found: $ALLOWED_VARS_FILE" >&2; exit 1; }
 
+# Load shared settings first; inventory values override them.
+if [ -f "$REPO/.env" ]; then
+  source "$REPO/.env"
+fi
 source "$ENVFILE"
 : "${CT_ID:?CT_ID is not set in $ENVFILE}"
 [ "$(pct status "$CT_ID")" = "status: running" ] || { echo "CT $CT_ID is not running" >&2; exit 1; }
 
-# Load local secrets (not tracked by git)
-if [ -f "$REPO/.env" ]; then
-  set -a; source "$REPO/.env"; set +a
-fi
 unset TAILSCALE_AUTHKEY
 
 # Interactive prompts need a terminal; check it before stdin is redirected below
 interactive=0
 [ -t 0 ] && interactive=1
 
-# Forward only the variables the service declares in its .env.example
+# Forward only variables listed for this service.
 env_args=()
+while IFS= read -r var; do
+  [[ "$var" =~ ^[A-Z][A-Z0-9_]*$ ]] || continue
+  [[ "$var" == "TAILSCALE_AUTHKEY" ]] && continue
+  env_args+=("$var=${!var-}")
+done < "$ALLOWED_VARS_FILE"
 authkey_value=""
-if [ -f "$SVC_DIR/.env.example" ]; then
-  while IFS='=' read -r var _; do
-    [[ "$var" =~ ^[A-Z][A-Z0-9_]*$ ]] || continue
-    env_args+=("$var=${!var-}")
-  done < "$SVC_DIR/.env.example"
-fi
 log "Deploying '$SERVICE' to CT $CT_ID"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 

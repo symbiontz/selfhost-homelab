@@ -1,0 +1,6 @@
+# Variables the AdGuard installer receives from the global env and inventory.
+LAN_LXC_IP
+HEADSCALE_IP
+ADGUARD_USER
+ADGUARD_PASSWORD_HASH
+HEADSCALE_DOMAIN
