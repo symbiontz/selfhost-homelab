@@ -31,5 +31,13 @@ pct create "$CT_ID" "$TEMPLATE" \
   --onboot 1 \
   "${extra[@]}"
 
+if [ "${TUN:-0}" = "1" ]; then
+    log "Enabling TUN device passthrough"
+    cat >> "/etc/pve/lxc/${CT_ID}.conf" <<'EOF'
+    lxc.cgroup2.devices.allow: c 10:200 rwm
+    lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
+    EOF
+fi
+
 pct start "$CT_ID"
 log "CT $CT_ID started"

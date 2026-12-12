@@ -55,7 +55,7 @@ dns:
   local_ptr_upstreams: []
   upstream_dns:
     - https://wurzn.hagezi.org/dns-query
-    - https://root.hagezi.org/dns-quer
+    - https://root.hagezi.org/dns-query
   cache_optimistic_answer_ttl: 30s
   cache_optimistic_max_age: 12h
   fastest_timeout: 1s
@@ -162,6 +162,7 @@ filtering:
   rewrites:
     - domain: hs-symbiontz.duckdns.org
       answer: 192.168.0.112
+      enable: true
   safe_fs_patterns:
     - /opt/AdGuardHome/userfilters/*
   max_http_size: 256MB
