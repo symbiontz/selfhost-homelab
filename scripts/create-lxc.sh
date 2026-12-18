@@ -1,17 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/../../scripts/lib.sh"
 
 ENVFILE="${1:?usage: create-lxc.sh inventory/<ctname>.env}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+source "$SCRIPT_DIR/lib.sh"
+if [ -f "$REPO/.env" ]; then
+    source "$REPO/.env"
+fi
 source "$ENVFILE"
 
+: "${CT_ID:?CT_ID is not set in $ENVFILE}"
 if pct status "$CT_ID" &>/dev/null; then
     log "CT $CT_ID already exists, nothing to do"
     exit 0
 fi
 
-REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 SSH_KEYS_FILE="${SSH_KEYS_FILE:-$REPO/keys/authorized_keys}"
+[[ "$SSH_KEYS_FILE" = /* ]] || SSH_KEYS_FILE="$REPO/$SSH_KEYS_FILE"
+CT_IP="${CT_IP:-${IP:?CT_IP (or IP) is not set in $ENVFILE}}"
 
 extra=()
 if [ -f "$SSH_KEYS_FILE" ]; then
@@ -25,8 +32,8 @@ pct create "$CT_ID" "$TEMPLATE" \
     --hostname "$CT_HOSTNAME" \
     --cores "$CORES" --memory "$MEMORY" \
     --rootfs "$STORAGE:$DISK" \
-    --net0 "name=eth0,bridge=$BRIDGE,ip=$IP,gw=$GW" \
-    --nameserver "$DNS" \
+    --net0 "name=eth0,bridge=$BRIDGE,ip=$CT_IP,gw=$GW" \
+    --nameserver "$LOCAL_DNS" \
     --unprivileged 1 --features nesting=1 \
     --onboot 1 \
     "${extra[@]}"

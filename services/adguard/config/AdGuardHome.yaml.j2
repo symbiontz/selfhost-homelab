@@ -9,11 +9,11 @@ http:
   pprof:
     port: 6060
     enabled: false
-  address: ${ADGUARD_UI_BIND}
+  address: {{ ADGUARD_UI_BIND | tojson }}
   session_ttl: 30d
 users:
-  - name: ${ADGUARD_USER}
-    password: ${ADGUARD_PASSWORD_HASH}
+  - name: {{ ADGUARD_USER | tojson }}
+    password: {{ ADGUARD_PASSWORD_HASH | tojson }}
 auth_attempts: 5
 block_auth_min: 15
 http_proxy: ""
@@ -84,7 +84,7 @@ dns:
   use_private_ptr_resolvers: true
 tls:
   enabled: true
-  server_name: "${ADGUARD_LAN_IP}"
+  server_name: {{ ADGUARD_LAN_IP | tojson }}
   force_https: true
   port_https: 443
   port_dns_over_tls: 853
@@ -160,9 +160,9 @@ filtering:
   parental_block_host: family-block.dns.adguard.com
   safebrowsing_block_host: standard-block.dns.adguard.com
   rewrites:
-    - domain: hs-symbiontz.duckdns.org
-      answer: 192.168.0.112
-      enable: true
+    - domain: {{ HEADSCALE_DOMAIN | tojson }}
+      answer: {{ HEADSCALE_IP | tojson }}
+      enabled: true
   safe_fs_patterns:
     - /opt/AdGuardHome/userfilters/*
   max_http_size: 256MB

@@ -1,0 +1,43 @@
+version: "3"
+
+tasks:
+  lxc:
+    desc: "Creates LXC on Proxmox host (NAME=<LXC-NAME-FROM-INVENTORY>)"
+    cmds:
+      - bash scripts/create-lxc.sh inventory/{{.NAME}}.env
+
+  remotelxc:
+    desc: "Creates LXC on Proxmox host via SSH (NAME=<LXC-NAME-FROM-INVENTORY>)"
+    cmds:
+      - |
+        set -a
+        [ -f .env ] && . ./.env
+        set +a
+        tar -czf - scripts/create-lxc.sh scripts/lib.sh keys/authorized_keys inventory/{{.NAME}}.env $( [ -f .env ] && echo .env ) |
+          ssh ${SSH_KEY:+-i "$SSH_KEY"} "$PVE_HOST" '
+            set -e
+            tmp=$(mktemp -d)
+            trap "rm -rf \"$tmp\"" EXIT
+            tar -xzf - -C "$tmp"
+            bash "$tmp/scripts/create-lxc.sh" "$tmp/inventory/{{.NAME}}.env"
+          '
+
+  deploy:
+    desc: "Deploys a service on a Proxmox LXC (NAME=<LXC-NAME-FROM-INVENTORY> SERVICE=<SERVICE-NAME>)"
+    cmds:
+      - |
+        set -a
+        [ -f .env ] && . ./.env
+        . ./inventory/{{.NAME}}.env
+        set +a
+        pyinfra inventory/from_env.py services/{{.SERVICE}}.py --key ${SSH_KEY}
+
+  deploy-dry:
+    desc: "Deploys a service on a Proxmox LXC (NAME=<LXC-NAME-FROM-INVENTORY> SERVICE=<SERVICE-NAME>)"
+    cmds:
+      - |
+        set -a
+        [ -f .env ] && . ./.env
+        . ./inventory/{{.NAME}}.env
+        set +a
+        pyinfra inventory/from_env.py services/{{.SERVICE}}.py --key ${SSH_KEY} --dry
