@@ -22,6 +22,23 @@ tasks:
             bash "$tmp/scripts/create-lxc.sh" "$tmp/inventory/{{.NAME}}.env"
           '
 
+  remoteheadscaleauth:
+    desc: "Create a one-hour Headscale auth key (USER=<HEADSCALE-USER>)"
+    env:
+      HEADSCALE_USER: '{{.USER}}'
+    cmds:
+      - |
+        set -eu
+        set -a
+        [ -f .env ] && . ./.env
+        set +a
+        : "${PVE_HOST:?PVE_HOST is not set in .env}"
+        : "${HEADSCALE_CT:?HEADSCALE_CT is not set in .env}"
+        : "${HEADSCALE_USER:?Run with USER=<HEADSCALE-USER>}"
+        SSH_KEY="${SSH_KEY:-}"
+        ssh ${SSH_KEY:+-i "$SSH_KEY"} "$PVE_HOST" \
+          "pct exec $HEADSCALE_CT -- headscale preauthkeys create --user $HEADSCALE_USER --expiration 1h"
+
   deploy:
     desc: "Deploys a service on a Proxmox LXC (NAME=<LXC-NAME-FROM-INVENTORY> SERVICE=<SERVICE-NAME>)"
     cmds:
