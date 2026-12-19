@@ -1,7 +1,0 @@
-# Variables the Tailscale installer receives from the global env and inventory.
-HEADSCALE_IP
-HEADSCALE_DOMAIN
-HEADSCALE_PORT
-TS_HOSTNAME
-TS_EXTRA_ARGS
-TAILSCALE_VERSION
